@@ -10,6 +10,9 @@ readonly BACKGROUND_RECHECK_SECONDS=15
 readonly WAITING_FOR_REPLY="💬 Waiting for your reply"
 readonly WAITING_WITH_TASK_RUNNING="💬 Waiting for your reply (a background task is still running)"
 readonly DEFAULT_NTFY_SERVER="https://ntfy.sh"
+# ntfy shows the tag as an emoji before the title: ⚠️ marks a dialog that
+# blocks Claude until you act, among the frequent "waiting for your reply".
+readonly ACTION_REQUIRED_NTFY_TAG="warning"
 readonly REQUEST_TIMEOUT_SECONDS=10
 readonly BACKGROUND_TASK_MARKER="shell-snapshots/snapshot-"
 readonly MAX_PROCESS_DEPTH=10
@@ -162,10 +165,11 @@ session_resumed_since() {
 }
 
 send_ntfy() {
-    local title=$1 body=$2
+    local title=$1 body=$2 tag=$3
     local payload
-    payload=$(jq -nc --arg topic "$NTFY_TOPIC" --arg title "$title" --arg message "$body" \
-        '{topic: $topic, title: $title, message: $message, priority: 4}')
+    payload=$(jq -nc --arg topic "$NTFY_TOPIC" --arg title "$title" --arg message "$body" --arg tag "$tag" \
+        '{topic: $topic, title: $title, message: $message, priority: 4}
+         + (if $tag == "" then {} else {tags: [$tag]} end)')
     curl -fsS --max-time "$REQUEST_TIMEOUT_SECONDS" \
         -H "Content-Type: application/json" \
         -d "$payload" "${NTFY_SERVER:-$DEFAULT_NTFY_SERVER}" > /dev/null
@@ -203,7 +207,7 @@ describe_project() {
 }
 
 notify() {
-    local cwd=$1 transcript=$2 body=$3
+    local cwd=$1 transcript=$2 body=$3 ntfy_tag=${4:-}
     local title session_title
     title="Claude · $(describe_project "${CLAUDE_PROJECT_DIR:-${cwd:-$PWD}}")"
     session_title=$(find_session_title "$transcript")
@@ -212,7 +216,7 @@ notify() {
     fi
 
     if [[ -n "${NTFY_TOPIC:-}" ]]; then
-        send_ntfy "$title" "$body"
+        send_ntfy "$title" "$body" "$ntfy_tag"
     fi
     if [[ -n "${TELEGRAM_BOT_TOKEN:-}" && -n "${TELEGRAM_CHAT_ID:-}" ]]; then
         send_telegram "$title" "$body"
@@ -222,7 +226,7 @@ notify() {
 handle_notification() {
     local cwd=$1 transcript=$2 notification_type=$3 body
     body=$(describe_notification "$notification_type" "$transcript") || return 0
-    notify "$cwd" "$transcript" "$body"
+    notify "$cwd" "$transcript" "$body" "$ACTION_REQUIRED_NTFY_TAG"
 }
 
 # The pending file holds a token of the latest Stop; a newer Stop or your

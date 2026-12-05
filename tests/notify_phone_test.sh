@@ -171,6 +171,7 @@ assert_contains "uses the configured topic" "$(sent_requests)" '"topic":"claude-
 assert_contains "titles with the project name" "$(sent_requests)" '"title":"Claude · mediteka"'
 assert_contains "describes a permission prompt" "$(sent_requests)" "Needs permission"
 assert_not_contains "never sends Claude's message text" "$(sent_requests)" "secret-report"
+assert_contains "marks a dialog that needs you with a warning tag" "$(sent_requests)" '"tags":["warning"]'
 
 echo 'NTFY_TOPIC=t
 NTFY_SERVER=https://ntfy.example.com' > "$CONFIG"
@@ -197,6 +198,7 @@ BACKGROUND_WAIT_LIMIT_SECONDS=2' > "$CONFIG"
 reset_requests
 stop_turn
 assert_contains "reports a finished turn after the delay" "$(sent_requests)" "Waiting for your reply"
+assert_not_contains "leaves a waiting reply untagged" "$(sent_requests)" '"tags"'
 
 reset_requests
 stop_turn &
