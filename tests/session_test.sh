@@ -94,5 +94,31 @@ assert_equals "several sessions in one call" \
     "$(load_session_titles "${UNTITLED_SID},${SID}")" "${SID}"$'\t''with "quotes" inside'
 
 echo ""
+echo "build_session_list project filter"
+
+HISTORY_FILE="$WORK_DIR/history.jsonl"
+history_record() {
+    jq -cn --arg sid "$1" --arg proj "$2" --argjson ts "$3" \
+        '{sessionId: $sid, project: $proj, timestamp: $ts, display: "some prompt"}'
+}
+{
+    history_record "own" "/w/site-agent" 1000
+    history_record "nested" "/w/site-agent/sub" 2000
+    history_record "sibling" "/w/site-agent-mcp" 3000
+    history_record "parent" "/w" 4000
+} > "$HISTORY_FILE"
+
+session_ids_for() {
+    build_session_list "$1" 30 | cut -f3 | sort | tr '\n' ' '
+}
+
+assert_equals "sibling with a shared name prefix is excluded" \
+    "$(session_ids_for "/w/site-agent")" "nested own "
+assert_equals "trailing slash in the filter is ignored" \
+    "$(session_ids_for "/w/site-agent/")" "nested own "
+assert_equals "empty filter keeps every project" \
+    "$(session_ids_for "")" "nested own parent sibling "
+
+echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [[ $FAIL -eq 0 ]]

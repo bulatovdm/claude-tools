@@ -3,7 +3,7 @@
 set -euo pipefail
 
 readonly SCRIPT_NAME=$(basename "$0")
-readonly VERSION="1.3.0"
+readonly VERSION="1.3.1"
 readonly HISTORY_FILE="$HOME/.claude/history.jsonl"
 readonly PROJECTS_DIR="$HOME/.claude/projects"
 readonly SESSION_CACHE_DIR="$HOME/.claude/statusline-cache"
@@ -133,11 +133,15 @@ build_session_list() {
     local filter_project="${1:-}"
     local limit="${2:-30}"
 
-    jq -r --arg proj "$filter_project" '
+    # A substring match would let /a/site-agent pick up /a/site-agent-mcp
+    local project_root="${filter_project%/}"
+    [[ -n "$filter_project" && -z "$project_root" ]] && project_root="/"
+
+    jq -r --arg proj "$project_root" '
         select(.sessionId != null and .sessionId != "")
         | select(
-            ($proj == "") or
-            (.project // "" | contains($proj))
+            ($proj == "") or ($proj == "/") or
+            ((.project // "") as $p | $p == $proj or ($p | startswith($proj + "/")))
         )
         | [.sessionId, (.timestamp | tostring), (.project // ""), (.display // "" | .[:300] | gsub("[\t\n]"; " "))]
         | @tsv
