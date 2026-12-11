@@ -333,4 +333,6 @@ main() {
     esac
 }
 
-main
+# On one line: bash reads a script as it runs, so if the file is replaced
+# during the Stop wait, nothing after main is read from the new contents.
+main; exit

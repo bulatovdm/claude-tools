@@ -114,6 +114,17 @@ backup_file() {
     fi
 }
 
+# A running script keeps reading its file as it goes: a hook asleep in its
+# Stop wait would resume mid-way through new contents written over the same
+# inode. Renaming a fresh copy into place leaves running copies on the old one.
+replace_file() {
+    local source=$1 target=$2
+    local staged="${target}.installing.$$"
+    cp "$source" "$staged"
+    chmod +x "$staged"
+    mv -f "$staged" "$target"
+}
+
 install_statusline() {
     local force=${1:-false}
     local target="$CLAUDE_DIR/statusline.sh"
@@ -128,10 +139,8 @@ install_statusline() {
         backup_file "$target"
     fi
 
-    cp "$source" "$target"
-    chmod +x "$target"
-
-    cp "$SCRIPTS_DIR/usage_native.sh" "$CLAUDE_DIR/usage_native.sh"
+    replace_file "$source" "$target"
+    replace_file "$SCRIPTS_DIR/usage_native.sh" "$CLAUDE_DIR/usage_native.sh"
     rm -f "$CLAUDE_DIR/usage_chrome.sh"
     log_success "Installed: $target (with usage module)"
 }
@@ -150,8 +159,7 @@ install_session() {
         backup_file "$target"
     fi
 
-    cp "$source" "$target"
-    chmod +x "$target"
+    replace_file "$source" "$target"
     log_success "Installed: $target"
 }
 
@@ -219,8 +227,7 @@ install_git_hooks() {
             backup_file "$target"
         fi
 
-        cp "$hook_file" "$target"
-        chmod +x "$target"
+        replace_file "$hook_file" "$target"
         log_success "Installed: $target"
     done
 
@@ -258,7 +265,7 @@ install_hg_extension() {
         if [ -f "$HG_EXTENSION_TARGET" ]; then
             backup_file "$HG_EXTENSION_TARGET"
         fi
-        cp "$HG_EXTENSION_SOURCE" "$HG_EXTENSION_TARGET"
+        replace_file "$HG_EXTENSION_SOURCE" "$HG_EXTENSION_TARGET"
         log_success "Installed: $HG_EXTENSION_TARGET"
     fi
 
@@ -307,8 +314,7 @@ install_hooks() {
             backup_file "$target"
         fi
 
-        cp "$HOOKS_DIR/$hook_script" "$target"
-        chmod +x "$target"
+        replace_file "$HOOKS_DIR/$hook_script" "$target"
         log_success "Installed: $target"
     done
 }

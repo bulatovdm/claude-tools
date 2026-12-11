@@ -402,6 +402,23 @@ assert_equals "prints nothing for Claude Code to show" "$hook_stderr" ""
 assert_contains "still tries the other channel" "$(sent_requests)" "https://api.telegram.org/bot123:abc/sendMessage"
 assert_contains "keeps the error in the state dir" "$(cat "$STATE_DIR/last-send-error" 2> /dev/null)" "error: 429"
 
+echo "hook file replaced during the Stop wait:"
+echo 'NTFY_TOPIC=test-topic
+IDLE_NOTIFY_SECONDS=2' > "$CONFIG"
+reset_requests
+LIVE_HOOK="$WORK_DIR/live-hook.sh"
+cp "$HOOK" "$LIVE_HOOK"
+(
+    sleep 1
+    # Written over the same inode, the way a plain cp deploy does it
+    { printf '# padding line\n%.0s' $(seq 1 40); cat "$HOOK"; } > "$LIVE_HOOK"
+) &
+replace_pid=$!
+hook_stderr=$(HOOK="$LIVE_HOOK" stop_turn 2>&1 > /dev/null)
+wait "$replace_pid"
+assert_equals "a sleeping hook does not read the new contents" "$hook_stderr" ""
+assert_equals "still sends its report" "$(count_sent 'test-topic')" "1"
+
 echo
 echo "Passed: $PASS, Failed: $FAIL"
 [[ $FAIL -eq 0 ]]

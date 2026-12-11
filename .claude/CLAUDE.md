@@ -53,6 +53,8 @@ cp scripts/statusline.sh ~/.claude/statusline.sh
 
 Claude Code использует `~/.claude/statusline.sh`, а не файл из репозитория.
 
+Хуки из `scripts/hooks/` деплоить подменой, а не `cp` поверх: Stop-хук уведомлений спит до 15 минут, и bash, дочитывающий скрипт по ходу, проснётся посреди нового текста. `./install.sh --force` делает так сам (`replace_file`), вручную — `cp` во временный файл рядом и `mv` поверх.
+
 ## Архитектура статус-линии
 
 - Получает JSON от Claude Code через stdin (model, context_window, cost и т.д.)
