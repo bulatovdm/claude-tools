@@ -211,7 +211,7 @@ NTFY_TOPIC=claude-…                # ntfy: install the ntfy app, subscribe to 
 # TELEGRAM_CHAT_ID=42              # your chat id (send the bot a message, then getUpdates)
 ```
 
-Both channels can be on at once. Without the file the hook does nothing. The ntfy topic is public to anyone who knows its name, so keep it random. Sessions started before the hook was installed pick it up after `/hooks` or a restart.
+Both channels can be on at once. Without the file the hook does nothing. A failed delivery (ntfy.sh answers `429` once the free daily quota per IP is used up) is silent: the hook still exits cleanly, so Claude Code shows no "hook failed" line, the other channel is still tried, and the last error is kept in `/tmp/claude-notify/last-send-error`. The ntfy topic is public to anyone who knows its name, so keep it random. Sessions started before the hook was installed pick it up after `/hooks` or a restart.
 
 ### Session Journal (this repository)
 

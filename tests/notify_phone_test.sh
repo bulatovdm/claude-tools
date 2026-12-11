@@ -25,6 +25,10 @@ mkdir -p "$WORK_DIR/bin"
 cat > "$WORK_DIR/bin/curl" << EOF
 #!/bin/bash
 printf '%s\n' "\$@" >> "$CURL_LOG"
+if [[ -n "\${CURL_FAILS_WITH:-}" ]]; then
+    echo "curl: (56) The requested URL returned error: \$CURL_FAILS_WITH" >&2
+    exit 56
+fi
 EOF
 chmod +x "$WORK_DIR/bin/curl"
 
@@ -384,6 +388,19 @@ notify_on permission_prompt
 assert_contains "posts to the bot API" "$(sent_requests)" "https://api.telegram.org/bot123:abc/sendMessage"
 assert_contains "sends to the configured chat" "$(sent_requests)" "chat_id=42"
 assert_not_contains "skips ntfy without a topic" "$(sent_requests)" "ntfy.sh"
+
+echo "failed delivery:"
+echo 'NTFY_TOPIC=test-topic
+TELEGRAM_BOT_TOKEN=123:abc
+TELEGRAM_CHAT_ID=42' > "$CONFIG"
+rm -f "$CURL_LOG" "$STATE_DIR/last-send-error"
+hook_stderr=$(hook_payload Notification permission_prompt "" \
+    | PATH="$WORK_DIR/bin:$PATH" CLAUDE_NOTIFY_CONFIG="$CONFIG" CLAUDE_NOTIFY_STATE_DIR="$STATE_DIR" CURL_FAILS_WITH=429 \
+        /bin/bash "$HOOK" 2>&1 > /dev/null) && hook_status=0 || hook_status=$?
+assert_equals "a 429 from the server does not fail the hook" "$hook_status" "0"
+assert_equals "prints nothing for Claude Code to show" "$hook_stderr" ""
+assert_contains "still tries the other channel" "$(sent_requests)" "https://api.telegram.org/bot123:abc/sendMessage"
+assert_contains "keeps the error in the state dir" "$(cat "$STATE_DIR/last-send-error" 2> /dev/null)" "error: 429"
 
 echo
 echo "Passed: $PASS, Failed: $FAIL"

@@ -14,6 +14,7 @@ readonly DEFAULT_NTFY_SERVER="https://ntfy.sh"
 # blocks Claude until you act, among the frequent "waiting for your reply".
 readonly ACTION_REQUIRED_NTFY_TAG="warning"
 readonly REQUEST_TIMEOUT_SECONDS=10
+readonly SEND_ERROR_LOG="$NOTIFY_STATE_DIR/last-send-error"
 readonly BACKGROUND_TASK_MARKER="shell-snapshots/snapshot-"
 readonly MAX_PROCESS_DEPTH=10
 readonly TRANSCRIPT_TAIL_LINES=200
@@ -175,6 +176,18 @@ send_ntfy() {
         -d "$payload" "${NTFY_SERVER:-$DEFAULT_NTFY_SERVER}" > /dev/null
 }
 
+# A failed push (ntfy's daily quota answers 429) must not surface in Claude
+# Code as a failed hook on every turn, nor stop the other channel: the error
+# is kept in the state dir instead.
+send_quietly() {
+    local channel=$1
+    shift
+    local error
+    error=$("$@" 2>&1) && return 0
+    mkdir -p "$NOTIFY_STATE_DIR"
+    printf '%s %s: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$channel" "$error" > "$SEND_ERROR_LOG" 2> /dev/null || true
+}
+
 send_telegram() {
     local title=$1 body=$2
     curl -fsS --max-time "$REQUEST_TIMEOUT_SECONDS" \
@@ -216,10 +229,10 @@ notify() {
     fi
 
     if [[ -n "${NTFY_TOPIC:-}" ]]; then
-        send_ntfy "$title" "$body" "$ntfy_tag"
+        send_quietly ntfy send_ntfy "$title" "$body" "$ntfy_tag"
     fi
     if [[ -n "${TELEGRAM_BOT_TOKEN:-}" && -n "${TELEGRAM_CHAT_ID:-}" ]]; then
-        send_telegram "$title" "$body"
+        send_quietly telegram send_telegram "$title" "$body"
     fi
 }
 
