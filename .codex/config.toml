@@ -41,3 +41,10 @@ approval_mode = "approve"
 type = "command"
 command = "work-worker urgent-hook"
 timeout = 3
+
+[[hooks.UserPromptSubmit]]
+
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = "work-worker prompt-hook"
+timeout = 3
